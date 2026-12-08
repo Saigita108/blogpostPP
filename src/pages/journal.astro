@@ -1,0 +1,250 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+---
+
+<SiteLayout title="The journal" active="journal">
+	<section class="journal-page">
+		<div class="page-heading">
+			<p class="eyebrow">A collection of moments</p>
+			<h1 class="display-title">The journal<span class="title-dot">.</span></h1>
+			<p class="lede">Thoughts that found their way here. Pick a thread and see where it leads.</p>
+		</div>
+
+		<div class="journal-tools">
+			<div id="tag-filters" class="tag-filters" aria-label="Filter journal by tag"></div>
+			<p id="journal-status" class="notice" role="status">Loading the journal…</p>
+		</div>
+		<div id="post-list" class="post-list"></div>
+
+		<section class="editor-panel" id="editor-panel" hidden>
+			<div class="editor-heading">
+				<div><p class="eyebrow">Your writing desk</p><h2>Leave a little note.</h2></div>
+				<button class="text-button" id="sign-out" type="button">Sign out</button>
+			</div>
+			<form id="post-form" class="post-form">
+				<label><span class="field-label">Title</span><input class="field" name="title" maxlength="120" required /></label>
+				<label><span class="field-label">Tag</span><input class="field" name="tag" maxlength="32" placeholder="A small moment" required /></label>
+				<label class="wide"><span class="field-label">A short introduction</span><input class="field" name="excerpt" maxlength="220" required /></label>
+				<label class="wide"><span class="field-label">Your words</span><textarea class="field" name="body" minlength="1" required></textarea></label>
+				<div class="wide form-end"><p id="editor-status" class="notice" role="status"></p><button class="button" type="submit">Publish note <span aria-hidden="true">↗</span></button></div>
+			</form>
+		</section>
+		<section class="login-panel" id="login-panel" hidden>
+			<p class="eyebrow">For the writer</p>
+			<h2>Come on in.</h2>
+			<form id="login-form" class="login-form">
+				<label><span class="field-label">Email</span><input class="field" type="email" name="email" autocomplete="username" required /></label>
+				<label><span class="field-label">Password</span><input class="field" type="password" name="password" autocomplete="current-password" required /></label>
+				<div><button class="button" type="submit">Sign in</button><p id="login-status" class="notice" role="status"></p></div>
+			</form>
+			<button class="text-button login-sign-out" id="login-sign-out" type="button" hidden>Sign out of this account</button>
+		</section>
+	</section>
+</SiteLayout>
+
+<script>
+	import { editorUserId, supabase } from '../lib/supabase';
+
+	type JournalPost = {
+		id: string;
+		title: string;
+		tag: string;
+		excerpt: string;
+		body: string;
+		published_at: string;
+	};
+
+	const list = document.querySelector<HTMLDivElement>('#post-list')!;
+	const filters = document.querySelector<HTMLDivElement>('#tag-filters')!;
+	const journalStatus = document.querySelector<HTMLParagraphElement>('#journal-status')!;
+	const editorPanel = document.querySelector<HTMLElement>('#editor-panel')!;
+	const loginPanel = document.querySelector<HTMLElement>('#login-panel')!;
+	const loginForm = document.querySelector<HTMLFormElement>('#login-form')!;
+	const postForm = document.querySelector<HTMLFormElement>('#post-form')!;
+	const editorStatus = document.querySelector<HTMLParagraphElement>('#editor-status')!;
+	const loginStatus = document.querySelector<HTMLParagraphElement>('#login-status')!;
+	const loginSignOut = document.querySelector<HTMLButtonElement>('#login-sign-out')!;
+	let posts: JournalPost[] = [];
+	let activeTag = 'All notes';
+
+	function formatDate(value: string) {
+		return new Intl.DateTimeFormat('en', { month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(value));
+	}
+
+	function renderPosts() {
+		list.replaceChildren();
+		const visiblePosts = activeTag === 'All notes' ? posts : posts.filter((post) => post.tag === activeTag);
+		if (!visiblePosts.length) {
+			const empty = document.createElement('p');
+			empty.className = 'empty-state';
+			empty.textContent = posts.length ? 'Nothing under this tag just yet.' : 'The first note is waiting to be written.';
+			list.append(empty);
+			return;
+		}
+		for (const [index, post] of visiblePosts.entries()) {
+			const article = document.createElement('article');
+			article.className = `post-card tone-${index % 4}`;
+			const tag = document.createElement('span');
+			tag.className = 'post-tag';
+			tag.textContent = post.tag;
+			const date = document.createElement('time');
+			date.className = 'post-date';
+			date.dateTime = post.published_at;
+			date.textContent = formatDate(post.published_at);
+			const title = document.createElement('h2');
+			title.textContent = post.title;
+			const excerpt = document.createElement('p');
+			excerpt.className = 'post-excerpt';
+			excerpt.textContent = post.excerpt;
+			const body = document.createElement('details');
+			body.className = 'post-body';
+			const summary = document.createElement('summary');
+			summary.textContent = 'Read the note';
+			const text = document.createElement('p');
+			text.textContent = post.body;
+			body.append(summary, text);
+			article.append(tag, date, title, excerpt, body);
+			list.append(article);
+		}
+	}
+
+	function renderFilters() {
+		filters.replaceChildren();
+		const tags = ['All notes', ...new Set(posts.map((post) => post.tag))];
+		for (const tag of tags) {
+			const button = document.createElement('button');
+			button.type = 'button';
+			button.className = `filter-chip${activeTag === tag ? ' selected' : ''}`;
+			button.textContent = tag;
+			button.setAttribute('aria-pressed', String(activeTag === tag));
+			button.addEventListener('click', () => {
+				activeTag = tag;
+				renderFilters();
+				renderPosts();
+			});
+			filters.append(button);
+		}
+	}
+
+	async function loadPosts() {
+		if (!supabase) {
+			journalStatus.textContent = 'Connect Supabase to load and publish shared journal notes.';
+			renderFilters();
+			renderPosts();
+			return;
+		}
+		const { data, error } = await supabase.from('journal_posts').select('*').order('published_at', { ascending: false });
+		if (error) {
+			journalStatus.textContent = `Could not load notes: ${error.message}`;
+			return;
+		}
+		posts = (data ?? []) as JournalPost[];
+		journalStatus.textContent = posts.length ? `${posts.length} ${posts.length === 1 ? 'note' : 'notes'} in the collection` : 'A quiet page, ready for its first note.';
+		renderFilters();
+		renderPosts();
+	}
+
+	function updateEditor(userId?: string) {
+		const isEditor = Boolean(userId && editorUserId && userId === editorUserId);
+		editorPanel.hidden = !isEditor;
+		loginPanel.hidden = isEditor || !supabase;
+		loginSignOut.hidden = !userId || isEditor;
+		if (userId && !isEditor) {
+			loginStatus.textContent = 'This account does not have writing access.';
+		}
+	}
+
+	if (supabase) {
+		const client = supabase;
+		client.auth.onAuthStateChange((_event, session) => updateEditor(session?.user.id));
+		const { data: { user } } = await client.auth.getUser();
+		updateEditor(user?.id);
+
+		loginForm.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			const form = new FormData(loginForm);
+			const { error } = await client.auth.signInWithPassword({
+				email: String(form.get('email')),
+				password: String(form.get('password')),
+			});
+			loginStatus.textContent = error ? `Could not sign in: ${error.message}` : 'Signed in.';
+		});
+
+		loginSignOut.addEventListener('click', async () => {
+			const { error } = await client.auth.signOut();
+			if (error) loginStatus.textContent = `Could not sign out: ${error.message}`;
+		});
+
+		document.querySelector<HTMLButtonElement>('#sign-out')!.addEventListener('click', async () => {
+			const { error } = await client.auth.signOut();
+			if (error) editorStatus.textContent = `Could not sign out: ${error.message}`;
+		});
+
+		postForm.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			const form = new FormData(postForm);
+			const { error } = await client.from('journal_posts').insert({
+				title: String(form.get('title')).trim(),
+				tag: String(form.get('tag')).trim(),
+				excerpt: String(form.get('excerpt')).trim(),
+				body: String(form.get('body')).trim(),
+			});
+			if (error) {
+				editorStatus.textContent = `Could not publish: ${error.message}`;
+				return;
+			}
+			postForm.reset();
+			editorStatus.textContent = 'Your note is published.';
+			await loadPosts();
+		});
+	}
+
+	await loadPosts();
+</script>
+
+<style>
+	.journal-page { width: min(1020px, calc(100% - 64px)); margin: 0 auto; padding: 77px 0 60px; }
+	.page-heading { max-width: 550px; }
+	.display-title { font-size: clamp(55px, 7vw, 82px); }
+	.title-dot { color: var(--red); }
+	.page-heading .lede { max-width: 430px; margin: 0; }
+	.journal-tools { margin-top: 37px; border-top: 1px solid var(--line); padding-top: 21px; }
+	.tag-filters { display: flex; gap: 9px; flex-wrap: wrap; }
+	.filter-chip { border: 1px solid var(--line); border-radius: 999px; padding: 8px 13px; background: transparent; color: var(--muted); font-size: 11px; cursor: pointer; }
+	.filter-chip.selected { border-color: transparent; background: #e9dfe9; color: #51445a; }
+	.journal-tools .notice { margin: 15px 0 0; }
+	.post-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 17px; margin: 11px 0 66px; }
+	.post-card { position: relative; min-height: 240px; padding: 24px; border-radius: 15px; background: #eee4e1; }
+	.post-card.tone-1 { background: #e8e9df; }
+	.post-card.tone-2 { background: #e9e4ed; }
+	.post-card.tone-3 { background: #f0e5d6; }
+	.post-tag { display: inline-block; padding: 6px 10px; border-radius: 99px; background: #fffdf888; color: #655667; font-size: 10px; }
+	.post-date { float: right; padding-top: 5px; color: var(--muted); font-size: 10px; }
+	.post-card h2 { margin: 23px 0 8px; font: 500 25px 'Playfair Display', Georgia, serif; letter-spacing: -.025em; }
+	.post-excerpt, .post-body p { color: #756d72; font-size: 12px; line-height: 1.7; }
+	.post-body { margin-top: 17px; color: #51445a; font-size: 11px; }
+	.post-body summary { cursor: pointer; }
+	.post-body p { white-space: pre-wrap; }
+	.empty-state { grid-column: 1/-1; padding: 50px 0; text-align: center; color: var(--muted); font: italic 17px Georgia, serif; }
+	.editor-panel, .login-panel { padding: 30px; border: 1px solid var(--line); border-radius: 17px; background: #fbf8f1; }
+	.editor-heading { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; }
+	.editor-heading h2, .login-panel h2 { margin: 10px 0 0; font: 400 30px 'Playfair Display', Georgia, serif; }
+	.text-button { border: 0; background: none; color: var(--muted); font-size: 11px; cursor: pointer; }
+	.post-form { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+	.wide { grid-column: 1/-1; }
+	.form-end { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+	.form-end .notice { margin: 0; }
+	.login-panel { margin: 20px 0 0; }
+	.login-sign-out { margin-top: 12px; }
+	.login-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 15px; align-items: end; margin-top: 22px; }
+	.login-form .notice { margin-bottom: 0; }
+	[hidden] { display: none !important; }
+	@media (max-width: 650px) {
+		.journal-page { width: calc(100% - 36px); padding-top: 50px; }
+		.post-list { grid-template-columns: 1fr; }
+		.post-form, .login-form { grid-template-columns: 1fr; }
+		.wide { grid-column: auto; }
+		.form-end { align-items: flex-start; flex-direction: column; }
+		.editor-panel, .login-panel { padding: 21px; }
+	}
+</style>

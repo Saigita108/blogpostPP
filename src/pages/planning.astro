@@ -1,0 +1,319 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+---
+
+<SiteLayout title="The daily practice" active="planning">
+	<section class="planning-page">
+		<div class="planning-heading">
+			<div>
+				<p class="eyebrow">A gentle shape for the day</p>
+				<h1 class="display-title">The daily<br /><em>practice.</em></h1>
+				<p class="lede">A shared record of what mattered today, and what made it across the finish line.</p>
+			</div>
+			<div class="date-orbit" aria-hidden="true"><span>✳</span><i></i><b></b></div>
+		</div>
+
+		<div class="day-picker">
+			<label for="day-select" class="field-label">Looking at</label>
+			<input id="day-select" class="field date-field" type="date" />
+			<p id="day-status" class="notice" role="status">Loading this day…</p>
+		</div>
+
+		<div class="day-content">
+			<section class="plan-card">
+				<div class="card-heading"><span class="chakra-dot green"></span><h2>The intention</h2></div>
+				<p class="card-hint">A few words to give the day a direction.</p>
+				<div id="plan-display" class="plan-display">No intention has been added for this day.</div>
+				<div id="plan-editor" class="plan-editor" hidden>
+					<textarea id="plan-input" class="field" rows="4" maxlength="1600" placeholder="What would feel good to make room for?"></textarea>
+					<button id="save-plan" class="button" type="button">Save intention</button>
+					<p id="plan-status" class="notice" role="status"></p>
+				</div>
+			</section>
+
+			<section class="tasks-card">
+				<div class="tasks-heading">
+					<div><div class="card-heading"><span class="chakra-dot yellow"></span><h2>Little by little</h2></div><p class="card-hint">The small things count, too.</p></div>
+					<span id="task-count" class="task-count">0 done</span>
+				</div>
+				<div id="task-list" class="task-list"></div>
+				<form id="task-form" class="task-form" hidden>
+					<input class="field" name="title" maxlength="160" placeholder="Add a small thing…" aria-label="New task" required />
+					<button class="add-task" type="submit" aria-label="Add task">+</button>
+				</form>
+				<p id="task-status" class="notice" role="status"></p>
+			</section>
+		</div>
+
+		<section class="owner-access">
+			<div><p class="eyebrow">The keeper of this page</p><p id="access-hint" class="access-copy">Only the owner can change the shared plan. Everyone can look back.</p></div>
+			<form id="login-form" class="login-form" hidden>
+				<input class="field" type="email" name="email" autocomplete="username" placeholder="Owner email" aria-label="Owner email" required />
+				<input class="field" type="password" name="password" autocomplete="current-password" placeholder="Password" aria-label="Owner password" required />
+				<button class="button" type="submit">Sign in</button>
+				<p id="login-status" class="notice" role="status"></p>
+			</form>
+			<button id="sign-out" class="text-button" type="button" hidden>Sign out</button>
+		</section>
+	</section>
+</SiteLayout>
+
+<script>
+	import { editorUserId, supabase } from '../lib/supabase';
+
+	type DailyTask = { id: string; title: string; is_done: boolean; position: number };
+	type DailyPlan = { plan_date: string; notes: string };
+
+	const dayInput = document.querySelector<HTMLInputElement>('#day-select')!;
+	const dayStatus = document.querySelector<HTMLParagraphElement>('#day-status')!;
+	const planDisplay = document.querySelector<HTMLDivElement>('#plan-display')!;
+	const planEditor = document.querySelector<HTMLDivElement>('#plan-editor')!;
+	const planInput = document.querySelector<HTMLTextAreaElement>('#plan-input')!;
+	const planStatus = document.querySelector<HTMLParagraphElement>('#plan-status')!;
+	const taskList = document.querySelector<HTMLDivElement>('#task-list')!;
+	const taskCount = document.querySelector<HTMLSpanElement>('#task-count')!;
+	const taskForm = document.querySelector<HTMLFormElement>('#task-form')!;
+	const taskStatus = document.querySelector<HTMLParagraphElement>('#task-status')!;
+	const loginForm = document.querySelector<HTMLFormElement>('#login-form')!;
+	const loginStatus = document.querySelector<HTMLParagraphElement>('#login-status')!;
+	const signOutButton = document.querySelector<HTMLButtonElement>('#sign-out')!;
+	const accessHint = document.querySelector<HTMLParagraphElement>('#access-hint')!;
+	let isEditor = false;
+	let plans: DailyPlan[] = [];
+	let tasks: DailyTask[] = [];
+
+	function localDate() {
+		const now = new Date();
+		const offset = now.getTimezoneOffset() * 60_000;
+		return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+	}
+
+	function formatDay(value: string) {
+		return new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+			.format(new Date(`${value}T12:00:00`));
+	}
+
+	function selectedPlan() {
+		return plans.find((plan) => plan.plan_date === dayInput.value)?.notes ?? '';
+	}
+
+	function renderPlan() {
+		const notes = selectedPlan();
+		planDisplay.textContent = notes || 'No intention has been added for this day.';
+		planInput.value = notes;
+		planEditor.hidden = !isEditor;
+		planDisplay.hidden = isEditor;
+	}
+
+	function renderTasks() {
+		taskList.replaceChildren();
+		const done = tasks.filter((task) => task.is_done).length;
+		taskCount.textContent = `${done} of ${tasks.length} done`;
+		if (!tasks.length) {
+			const empty = document.createElement('p');
+			empty.className = 'empty-tasks';
+			empty.textContent = 'Nothing on the list yet. Leave a little room for the unexpected.';
+			taskList.append(empty);
+		}
+		for (const task of tasks) {
+			const row = document.createElement('label');
+			row.className = `task-row${task.is_done ? ' complete' : ''}`;
+			const checkbox = document.createElement('input');
+			checkbox.type = 'checkbox';
+			checkbox.checked = task.is_done;
+			checkbox.disabled = !isEditor;
+			checkbox.setAttribute('aria-label', `${task.is_done ? 'Mark incomplete' : 'Mark complete'}: ${task.title}`);
+			checkbox.addEventListener('change', () => void toggleTask(task.id, checkbox.checked));
+			const title = document.createElement('span');
+			title.className = 'task-title';
+			title.textContent = task.title;
+			const mark = document.createElement('span');
+			mark.className = 'task-mark';
+			mark.setAttribute('aria-hidden', 'true');
+			mark.textContent = task.is_done ? '✓' : '·';
+			row.append(checkbox, title, mark);
+			taskList.append(row);
+		}
+		taskForm.hidden = !isEditor;
+	}
+
+	async function loadDay() {
+		if (!supabase) {
+			dayStatus.textContent = 'Connect Supabase to share and save the daily plan across visitors.';
+			plans = [];
+			tasks = [];
+			renderPlan();
+			renderTasks();
+			return;
+		}
+		dayStatus.textContent = `A little look at ${formatDay(dayInput.value)}.`;
+		const [planResult, taskResult] = await Promise.all([
+			supabase.from('daily_plans').select('plan_date, notes').eq('plan_date', dayInput.value).maybeSingle(),
+			supabase.from('daily_tasks').select('id, title, is_done, position').eq('plan_date', dayInput.value).order('position').order('created_at'),
+		]);
+		if (planResult.error) dayStatus.textContent = `Could not load the intention: ${planResult.error.message}`;
+		if (taskResult.error) dayStatus.textContent = `Could not load tasks: ${taskResult.error.message}`;
+		plans = planResult.data ? [planResult.data as DailyPlan] : [];
+		tasks = taskResult.data ?? [];
+		renderPlan();
+		renderTasks();
+	}
+
+	async function toggleTask(id: string, isDone: boolean) {
+		if (!supabase) return;
+		const { error } = await supabase.from('daily_tasks').update({ is_done: isDone }).eq('id', id);
+		if (error) {
+			taskStatus.textContent = `Could not update task: ${error.message}`;
+			await loadDay();
+			return;
+		}
+		tasks = tasks.map((task) => task.id === id ? { ...task, is_done: isDone } : task);
+		renderTasks();
+	}
+
+	function setEditor(userId?: string) {
+		isEditor = Boolean(userId && editorUserId && userId === editorUserId);
+		renderPlan();
+		renderTasks();
+		loginForm.hidden = Boolean(userId) || !supabase;
+		signOutButton.hidden = !userId;
+		accessHint.textContent = isEditor
+			? 'You are signed in as the keeper of this page.'
+			: userId ? 'This account can view the shared plan but cannot edit it.' : 'Only the owner can change the shared plan. Everyone can look back.';
+	}
+
+	dayInput.value = localDate();
+	dayInput.addEventListener('change', () => {
+		planStatus.textContent = '';
+		taskStatus.textContent = '';
+		void loadDay();
+	});
+
+	if (supabase) {
+		const client = supabase;
+		client.auth.onAuthStateChange((_event, session) => setEditor(session?.user.id));
+		const { data: { user } } = await client.auth.getUser();
+		setEditor(user?.id);
+
+		loginForm.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			const form = new FormData(loginForm);
+			const { error } = await client.auth.signInWithPassword({
+				email: String(form.get('email')),
+				password: String(form.get('password')),
+			});
+			loginStatus.textContent = error ? `Could not sign in: ${error.message}` : 'Signed in.';
+		});
+
+		signOutButton.addEventListener('click', async () => {
+			const { error } = await client.auth.signOut();
+			if (error) loginStatus.textContent = `Could not sign out: ${error.message}`;
+		});
+
+		document.querySelector<HTMLButtonElement>('#save-plan')!.addEventListener('click', async () => {
+			if (!editorUserId) return;
+			const { error } = await client.from('daily_plans').upsert({
+				plan_date: dayInput.value,
+				notes: planInput.value.trim(),
+				created_by: editorUserId,
+			});
+			if (error) {
+				planStatus.textContent = `Could not save intention: ${error.message}`;
+				return;
+			}
+			plans = [{ plan_date: dayInput.value, notes: planInput.value.trim() }];
+			planStatus.textContent = 'Intention saved for this day.';
+			renderPlan();
+		});
+
+		taskForm.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			const form = new FormData(taskForm);
+			const title = String(form.get('title')).trim();
+			if (!title) return;
+			const { error } = await client.from('daily_tasks').insert({
+				plan_date: dayInput.value,
+				title,
+				position: tasks.length,
+				created_by: editorUserId,
+			});
+			if (error) {
+				taskStatus.textContent = `Could not add task: ${error.message}`;
+				return;
+			}
+			taskForm.reset();
+			taskStatus.textContent = 'Task added to the day.';
+			await loadDay();
+		});
+	}
+
+	await loadDay();
+</script>
+
+<style>
+	.planning-page { width: min(940px, calc(100% - 64px)); margin: 0 auto; padding: 66px 0 58px; }
+	.planning-heading { display: flex; align-items: center; justify-content: space-between; gap: 30px; }
+	.display-title { margin-bottom: 15px; font-size: clamp(52px, 7vw, 78px); }
+	.display-title em { color: var(--green); font-weight: 400; }
+	.planning-heading .lede { max-width: 430px; margin: 0; }
+	.date-orbit { position: relative; flex: 0 0 132px; width: 132px; height: 132px; border: 1px solid #d3aa4d6b; border-radius: 50%; display: grid; place-items: center; color: var(--orange); font-size: 41px; }
+	.date-orbit::before, .date-orbit::after { position: absolute; content: ''; inset: 12px; border: 1px solid #6b9b766b; border-radius: 50%; }
+	.date-orbit::after { inset: 25px; border-color: #7466a788; }
+	.date-orbit i, .date-orbit b { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
+	.date-orbit i { top: 8px; right: 33px; }
+	.date-orbit b { bottom: 17px; left: 21px; background: var(--blue); }
+	.day-picker { margin: 43px 0 17px; padding: 16px 18px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 14px; }
+	.day-picker .field-label { margin: 0; }
+	.date-field { width: auto; padding: 9px 11px; }
+	.day-picker .notice { margin: 0 0 0 auto; text-align: right; }
+	.day-content { display: grid; grid-template-columns: .9fr 1.1fr; gap: 17px; }
+	.plan-card, .tasks-card { min-height: 270px; padding: 23px; border-radius: 15px; background: #e8e9df; }
+	.tasks-card { background: #eee7dc; }
+	.card-heading { display: flex; align-items: center; gap: 9px; }
+	.card-heading h2 { margin: 0; font: 500 21px 'Playfair Display', Georgia, serif; }
+	.chakra-dot { width: 8px; height: 8px; border-radius: 50%; }
+	.chakra-dot.green { background: var(--green); }
+	.chakra-dot.yellow { background: var(--yellow); }
+	.card-hint { margin: 8px 0 19px; color: var(--muted); font-size: 11px; }
+	.plan-display { color: #59545b; font: italic 15px/1.8 'Playfair Display', Georgia, serif; white-space: pre-wrap; }
+	.plan-editor .field { min-height: 110px; background: #fffdf89c; }
+	.plan-editor .button { margin-top: 11px; padding: 10px 14px; }
+	.plan-status, .task-status { margin-bottom: 0; }
+	.tasks-heading { display: flex; justify-content: space-between; align-items: flex-start; }
+	.task-count { margin-top: 4px; color: var(--muted); font-size: 10px; white-space: nowrap; }
+	.task-list { display: grid; gap: 4px; }
+	.task-row { min-height: 41px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #d8cfc1; cursor: default; }
+	.task-row input { width: 15px; height: 15px; accent-color: var(--green); }
+	.task-row input:not(:disabled) { cursor: pointer; }
+	.task-title { flex: 1; color: #514d52; font-size: 12px; }
+	.task-row.complete .task-title { color: #948c89; text-decoration: line-through; text-decoration-color: #9caf9e; }
+	.task-mark { color: var(--green); font-size: 14px; }
+	.empty-tasks { color: var(--muted); font: italic 14px/1.7 'Playfair Display', Georgia, serif; }
+	.task-form { display: flex; gap: 8px; margin-top: 14px; }
+	.task-form .field { padding: 10px 12px; background: #fffdf89c; }
+	.add-task { width: 42px; flex: 0 0 42px; border: 0; border-radius: 12px; background: #dce5d8; color: #47664e; font-size: 22px; cursor: pointer; }
+	.owner-access { margin-top: 19px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 13px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+	.owner-access .eyebrow { font-size: 9px; }
+	.access-copy { margin: 6px 0 0; color: var(--muted); font-size: 11px; }
+	.login-form { display: flex; align-items: center; gap: 8px; }
+	.login-form .field { width: 150px; padding: 10px 11px; font-size: 11px; }
+	.login-form .button { padding: 10px 14px; white-space: nowrap; }
+	.login-form .notice { max-width: 150px; margin: 0; }
+	.text-button { border: 0; background: none; color: var(--muted); font-size: 11px; cursor: pointer; }
+	[hidden] { display: none !important; }
+	@media (max-width: 730px) {
+		.planning-page { width: calc(100% - 36px); padding-top: 47px; }
+		.date-orbit { flex-basis: 95px; width: 95px; height: 95px; font-size: 30px; }
+		.day-content { grid-template-columns: 1fr; }
+		.day-picker { flex-wrap: wrap; }
+		.day-picker .notice { width: 100%; margin: 0; text-align: left; }
+		.owner-access { align-items: flex-start; flex-direction: column; }
+		.login-form { width: 100%; flex-wrap: wrap; }
+		.login-form .field { flex: 1 1 140px; }
+	}
+	@media (max-width: 450px) {
+		.date-orbit { display: none; }
+		.login-form { align-items: stretch; flex-direction: column; }
+		.login-form .field { width: 100%; }
+	}
+</style>

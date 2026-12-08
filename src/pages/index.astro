@@ -1,0 +1,138 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+---
+
+<SiteLayout title="A softer place to land">
+	<section class="home-hero">
+		<div class="hero-copy">
+			<p class="eyebrow"><span class="tiny-sun">✳</span> A little corner of the internet</p>
+			<h1 class="display-title">A softer<br />place to <em>land.</em></h1>
+			<p class="lede">Notes from the in-between. Small plans, bright thoughts, and the lovely work of being here.</p>
+			<div class="hero-actions">
+				<a class="button" href="/journal">Wander through the journal <span aria-hidden="true">↗</span></a>
+				<a class="text-link" href="/planning">See what today holds <span aria-hidden="true">→</span></a>
+			</div>
+		</div>
+		<div class="orbit-art" aria-label="A colorful mandala of soft chakra-inspired rings">
+			<div class="orbit orbit-one"></div>
+			<div class="orbit orbit-two"></div>
+			<div class="orbit orbit-three"></div>
+			<div class="orbit orbit-four"></div>
+			<div class="orbit orbit-five"></div>
+			<div class="orbit orbit-six"></div>
+			<div class="orbit orbit-seven"></div>
+			<div class="orbit-core">✳</div>
+			<span class="orbit-caption caption-top">breathe in</span>
+			<span class="orbit-caption caption-bottom">begin again</span>
+		</div>
+	</section>
+	<section class="home-notes">
+		<div class="section-intro">
+			<p class="eyebrow">A practice of noticing</p>
+			<h2>Room for all the<br />parts of a day.</h2>
+		</div>
+		<a class="home-card journal-card" href="/journal">
+			<span class="card-icon">01 <span>✦</span></span>
+			<h3>Things I’m keeping</h3>
+			<p>Fragments, stories, and small discoveries, collected in one place.</p>
+			<span class="card-arrow">Read the journal <b>↗</b></span>
+		</a>
+		<a class="home-card planning-card" href="/planning">
+			<span class="card-icon">02 <span>◌</span></span>
+			<h3>Days in progress</h3>
+			<p>A shared little record of intentions, everyday plans, and what got done.</p>
+			<span class="card-arrow">Open the planner <b>↗</b></span>
+		</a>
+	</section>
+</SiteLayout>
+
+<style>
+	.home-hero {
+		width: min(1120px, calc(100% - 64px));
+		min-height: 580px;
+		margin: 0 auto;
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		align-items: center;
+		gap: 50px;
+		padding: 35px 0 54px;
+	}
+	.hero-copy { padding: 30px 0 30px 30px; }
+	.tiny-sun { color: var(--orange); font-size: 17px; margin-right: 7px; vertical-align: -1px; }
+	.display-title { font-size: clamp(62px, 8vw, 106px); }
+	.display-title em { color: var(--violet); font-weight: 400; }
+	.lede { max-width: 390px; margin: 20px 0 28px; }
+	.hero-actions { display: flex; align-items: center; gap: 23px; flex-wrap: wrap; }
+	.text-link { font-size: 12px; color: #655b66; }
+	.text-link span { color: var(--green); margin-left: 5px; }
+	.orbit-art {
+		position: relative;
+		width: min(420px, 100%);
+		aspect-ratio: 1;
+		margin: 0 auto;
+		display: grid;
+		place-items: center;
+	}
+	.orbit {
+		position: absolute;
+		border: 1px solid;
+		border-radius: 50%;
+		animation: float 8s ease-in-out infinite;
+	}
+	.orbit-one { inset: 3%; border-color: #c758624c; }
+	.orbit-two { inset: 10%; border-color: #e58b565c; animation-delay: -.6s; }
+	.orbit-three { inset: 17%; border-color: #d3aa4d6b; animation-delay: -1.2s; }
+	.orbit-four { inset: 24%; border-color: #6b9b766b; animation-delay: -1.8s; }
+	.orbit-five { inset: 31%; border-color: #6a88b477; animation-delay: -2.4s; }
+	.orbit-six { inset: 38%; border-color: #7466a788; animation-delay: -3s; }
+	.orbit-seven { inset: 45%; border-color: #9c76a5a1; animation-delay: -3.6s; }
+	.orbit-core {
+		width: 80px;
+		height: 80px;
+		display: grid;
+		place-items: center;
+		border-radius: 50%;
+		background: #efe5d6;
+		color: var(--violet);
+		font-size: 42px;
+	}
+	.orbit-caption { position: absolute; color: var(--muted); font-family: Georgia, serif; font-size: 13px; font-style: italic; }
+	.caption-top { top: 4%; right: 3%; }
+	.caption-bottom { bottom: 1%; left: 2%; }
+	@keyframes float { 50% { transform: rotate(4deg) scale(1.015); } }
+	.home-notes {
+		width: min(1120px, calc(100% - 64px));
+		margin: 0 auto;
+		padding: 38px 30px 74px;
+		border-top: 1px solid var(--line);
+		display: grid;
+		grid-template-columns: 1.1fr 1fr 1fr;
+		gap: 20px;
+	}
+	.section-intro h2 { margin: 14px 0 0; font: 400 31px/1.2 'Playfair Display', Georgia, serif; letter-spacing: -.03em; }
+	.home-card { min-height: 190px; padding: 21px 23px; border-radius: 15px; transition: transform .2s ease; }
+	.home-card:hover { transform: translateY(-4px); }
+	.journal-card { background: #eee5e4; }
+	.planning-card { background: #e8e9df; }
+	.card-icon { color: #817a7f; font-size: 10px; letter-spacing: .12em; }
+	.card-icon span { margin-left: 5px; font-size: 14px; color: var(--violet); }
+	.home-card h3 { margin: 20px 0 7px; font: 500 21px 'Playfair Display', Georgia, serif; }
+	.home-card p { margin: 0; max-width: 250px; color: #756d72; font-size: 12px; line-height: 1.65; }
+	.card-arrow { display: flex; justify-content: space-between; margin-top: 18px; font-size: 11px; }
+	.card-arrow b { color: var(--violet); font-weight: 400; }
+	@media (max-width: 800px) {
+		.home-hero { grid-template-columns: 1fr; gap: 0; padding: 50px 0 40px; }
+		.hero-copy { padding: 10px 0; }
+		.orbit-art { width: min(370px, 88%); }
+		.home-notes { grid-template-columns: 1fr 1fr; padding-inline: 0; }
+		.section-intro { grid-column: 1 / -1; margin-bottom: 8px; }
+	}
+	@media (max-width: 500px) {
+		.home-hero, .home-notes { width: calc(100% - 36px); }
+		.home-hero { min-height: auto; }
+		.display-title { font-size: 66px; }
+		.hero-actions { align-items: flex-start; flex-direction: column; gap: 16px; }
+		.home-notes { grid-template-columns: 1fr; padding-bottom: 50px; }
+		.section-intro { grid-column: auto; }
+	}
+</style>

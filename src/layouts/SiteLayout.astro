@@ -1,0 +1,156 @@
+---
+interface Props {
+	title: string;
+	active?: string;
+}
+
+const { title, active = '' } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<meta name="viewport" content="width=device-width" />
+		<meta name="theme-color" content="#f5efe3" />
+		<meta name="description" content="A quiet corner for notes, plans, and the little things worth keeping." />
+		<title>{title} — soft orbit</title>
+	</head>
+	<body>
+		<header class="site-header">
+			<a class="wordmark" href="/" aria-label="soft orbit home">
+				<span class="wordmark-mark" aria-hidden="true">✳</span>
+				<span>soft orbit</span>
+			</a>
+			<nav aria-label="Main navigation">
+				<a class:list={['nav-link', { active: active === 'journal' }]} href="/journal">Journal</a>
+				<a class:list={['nav-link', { active: active === 'planning' }]} href="/planning">Planning</a>
+				<a class="nav-link concept-link" href="/one-dance">One dance, one mandala <span aria-hidden="true">↗</span></a>
+			</nav>
+		</header>
+		<main>
+			<slot />
+		</main>
+		<footer class="site-footer">
+			<span>Made slowly, with care.</span>
+			<span class="footer-orbit" aria-hidden="true">☼</span>
+			<span>Somewhere between here &amp; becoming.</span>
+		</footer>
+	</body>
+</html>
+
+<style is:global>
+	@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600&display=swap');
+
+	:root {
+		font-family: 'DM Sans', 'Avenir Next', Avenir, sans-serif;
+		color: #312d37;
+		background: #f5efe3;
+		font-synthesis: none;
+		text-rendering: optimizeLegibility;
+		--paper: #f5efe3;
+		--ink: #312d37;
+		--muted: #817a7f;
+		--line: #e4dbce;
+		--white: #fffdf8;
+		--red: #c75862;
+		--orange: #e58b56;
+		--yellow: #d3aa4d;
+		--green: #6b9b76;
+		--blue: #6a88b4;
+		--indigo: #7466a7;
+		--violet: #9c76a5;
+	}
+
+	* { box-sizing: border-box; }
+	html { min-width: 320px; scroll-behavior: smooth; }
+	body { margin: 0; min-height: 100vh; background: var(--paper); }
+	a { color: inherit; text-decoration: none; }
+	button, input, textarea { font: inherit; }
+	button { color: inherit; }
+	.site-header {
+		width: min(1120px, calc(100% - 64px));
+		margin: 0 auto;
+		padding: 29px 0;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		border-bottom: 1px solid var(--line);
+	}
+	.wordmark { display: inline-flex; gap: 10px; align-items: center; font-weight: 600; letter-spacing: -.03em; }
+	.wordmark-mark { color: var(--violet); font-size: 22px; }
+	.site-header nav { display: flex; align-items: center; gap: 34px; }
+	.nav-link { font-size: 13px; color: var(--muted); transition: color .2s ease; }
+	.nav-link:hover, .nav-link.active { color: var(--ink); }
+	.nav-link.active { text-decoration: underline; text-decoration-color: var(--violet); text-underline-offset: 7px; }
+	.concept-link { color: var(--ink); }
+	main { min-height: calc(100vh - 154px); }
+	.site-footer {
+		width: min(1120px, calc(100% - 64px));
+		margin: 30px auto 0;
+		padding: 24px 0 30px;
+		border-top: 1px solid var(--line);
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		color: var(--muted);
+		font-size: 11px;
+		letter-spacing: .04em;
+	}
+	.footer-orbit { color: var(--orange); font-size: 18px; }
+	.eyebrow {
+		margin: 0;
+		font-size: 11px;
+		font-weight: 600;
+		letter-spacing: .15em;
+		text-transform: uppercase;
+		color: var(--violet);
+	}
+	.display-title {
+		margin: 18px 0 16px;
+		font-family: 'Playfair Display', Georgia, serif;
+		font-weight: 400;
+		letter-spacing: -.045em;
+		line-height: 1.04;
+	}
+	.lede { color: var(--muted); line-height: 1.8; font-size: 15px; }
+	.button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 9px;
+		padding: 13px 18px;
+		border: 0;
+		border-radius: 999px;
+		background: var(--ink);
+		color: #fffdf8;
+		font-size: 12px;
+		cursor: pointer;
+		transition: transform .2s ease, background .2s ease;
+	}
+	.button:hover { transform: translateY(-2px); background: #51465a; }
+	.button.secondary { color: var(--ink); background: #ebe3d6; }
+	.button.secondary:hover { background: #e2d7c7; }
+	.field-label { display: block; margin: 0 0 8px; color: #615a63; font-size: 11px; font-weight: 600; letter-spacing: .05em; }
+	.field {
+		width: 100%;
+		border: 1px solid var(--line);
+		border-radius: 12px;
+		padding: 12px 14px;
+		background: var(--white);
+		color: var(--ink);
+		outline: none;
+	}
+	.field:focus { border-color: var(--violet); box-shadow: 0 0 0 3px #9c76a51c; }
+	textarea.field { min-height: 120px; resize: vertical; line-height: 1.6; }
+	.notice { min-height: 1.5em; color: var(--muted); font-size: 12px; }
+	@media (max-width: 660px) {
+		.site-header, .site-footer { width: min(100% - 36px, 1120px); }
+		.site-header { align-items: flex-start; gap: 20px; flex-direction: column; padding: 21px 0; }
+		.site-header nav { width: 100%; gap: 22px; flex-wrap: wrap; }
+		.nav-link { font-size: 12px; }
+		.site-footer { gap: 12px; flex-wrap: wrap; font-size: 10px; }
+		.footer-orbit { order: 3; }
+	}
+</style>
