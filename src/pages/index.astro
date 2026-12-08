@@ -9,8 +9,8 @@ import SiteLayout from '../layouts/SiteLayout.astro';
 			<h1 class="display-title">Passion project in the making</h1>
 			<p class="lede">Notes from the in-between. Small plans, bright thoughts, and the lovely work of being here.</p>
 			<div class="hero-actions">
-				<a class="button" href="/journal">Wander through the journal <span aria-hidden="true">↗</span></a>
-				<a class="text-link" href="/planning">See what today holds <span aria-hidden="true">→</span></a>
+				<a class="button" href={`${import.meta.env.BASE_URL}journal/`}>Wander through the journal <span aria-hidden="true">↗</span></a>
+				<a class="text-link" href={`${import.meta.env.BASE_URL}planning/`}>See what today holds <span aria-hidden="true">→</span></a>
 			</div>
 		</div>
 		<div class="orbit-art" aria-label="A colorful mandala of soft chakra-inspired rings">
@@ -31,13 +31,13 @@ import SiteLayout from '../layouts/SiteLayout.astro';
 			<p class="eyebrow">A practice of noticing</p>
 			<h2>Room for all the<br />parts of a day.</h2>
 		</div>
-		<a class="home-card journal-card" href="/journal">
+		<a class="home-card journal-card" href={`${import.meta.env.BASE_URL}journal/`}>
 			<span class="card-icon">01 <span>✦</span></span>
 			<h3>Things I’m keeping</h3>
 			<p>Fragments, stories, and small discoveries, collected in one place.</p>
 			<span class="card-arrow">Read the journal <b>↗</b></span>
 		</a>
-		<a class="home-card planning-card" href="/planning">
+		<a class="home-card planning-card" href={`${import.meta.env.BASE_URL}planning/`}>
 			<span class="card-icon">02 <span>◌</span></span>
 			<h3>Days in progress</h3>
 			<p>A shared little record of intentions, everyday plans, and what got done.</p>

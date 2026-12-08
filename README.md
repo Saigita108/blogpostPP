@@ -14,6 +14,10 @@ npm run dev
 
 Run `npm run check` for Astro/TypeScript diagnostics and `npm run build` for a production build.
 
+## Deploy to GitHub Pages
+
+The workflow in [`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml) builds this Astro site and publishes its `dist` output. In the repository's **Settings → Pages**, set the build and deployment source to **GitHub Actions**. The site uses the `/blogpostPP/` project-site base path.
+
 ## Set up shared Supabase storage
 
 1. Create a Supabase project and open its SQL Editor.

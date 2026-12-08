@@ -11,7 +11,7 @@ const { title, active = '' } = Astro.props;
 <html lang="en">
 	<head>
 		<meta charset="UTF-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="icon" type="image/svg+xml" href={`${import.meta.env.BASE_URL}favicon.svg`} />
 		<meta name="viewport" content="width=device-width" />
 		<meta name="theme-color" content="#f5efe3" />
 		<meta name="description" content="A quiet corner for notes, plans, and the little things worth keeping." />
@@ -19,14 +19,14 @@ const { title, active = '' } = Astro.props;
 	</head>
 	<body>
 		<header class="site-header">
-			<a class="wordmark" href="/" aria-label="soft orbit home">
+			<a class="wordmark" href={import.meta.env.BASE_URL} aria-label="soft orbit home">
 				<span class="wordmark-mark" aria-hidden="true">✳</span>
 				<span>soft orbit</span>
 			</a>
 			<nav aria-label="Main navigation">
-				<a class:list={['nav-link', { active: active === 'journal' }]} href="/journal">Journal</a>
-				<a class:list={['nav-link', { active: active === 'planning' }]} href="/planning">Planning</a>
-				<a class="nav-link concept-link" href="/one-dance">One dance, one mandala <span aria-hidden="true">↗</span></a>
+				<a class:list={['nav-link', { active: active === 'journal' }]} href={`${import.meta.env.BASE_URL}journal/`}>Journal</a>
+				<a class:list={['nav-link', { active: active === 'planning' }]} href={`${import.meta.env.BASE_URL}planning/`}>Planning</a>
+				<a class="nav-link concept-link" href={`${import.meta.env.BASE_URL}one-dance/`}>One dance, one mandala <span aria-hidden="true">↗</span></a>
 			</nav>
 		</header>
 		<main>
